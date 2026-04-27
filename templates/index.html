@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>中国象棋 - Chinese Chess</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/skins.css') }}">
+</head>
+<body class="skin-classic">
+    <div id="app">
+        <!-- 主菜单 -->
+        <div id="main-menu" class="menu-container active">
+            <div class="menu-header">
+                <h1>中国象棋</h1>
+                <p class="subtitle">Chinese Chess</p>
+            </div>
+            
+            <div class="menu-buttons">
+                <button class="menu-btn primary" onclick="startGame('local')">
+                    <span class="icon">👥</span>
+                    <span>本地双人对战</span>
+                </button>
+                <button class="menu-btn" onclick="showAIDifficulty()">
+                    <span class="icon">🤖</span>
+                    <span>人机对战</span>
+                </button>
+                <button class="menu-btn" onclick="showOnlineMenu()">
+                    <span class="icon">🌐</span>
+                    <span>联网对战</span>
+                </button>
+                <button class="menu-btn" onclick="showPuzzles()">
+                    <span class="icon">🧩</span>
+                    <span>经典残局</span>
+                </button>
+                <button class="menu-btn" onclick="showCustomBoard()">
+                    <span class="icon">✏️</span>
+                    <span>自定义摆棋</span>
+                </button>
+                <button class="menu-btn" onclick="showLibrary()">
+                    <span class="icon">📚</span>
+                    <span>古谱棋库</span>
+                </button>
+                <button class="menu-btn secondary" onclick="showSettings()">
+                    <span class="icon">⚙️</span>
+                    <span>设置</span>
+                </button>
+            </div>
+            
+            <div class="menu-footer">
+                <button class="help-btn" onclick="showRules()">📖 规则说明</button>
+                <button class="help-btn" onclick="showHistory()">📜 历史对局</button>
+            </div>
+        </div>
+        
+        <!-- AI难度选择 -->
+        <div id="ai-difficulty" class="menu-container">
+            <div class="menu-header">
+                <h2>选择难度</h2>
+            </div>
+            <div class="difficulty-buttons">
+                <button class="difficulty-btn easy" onclick="startGame('ai', 'easy')">
+                    <span class="level">初级</span>
+                    <span class="desc">适合新手学习</span>
+                </button>
+                <button class="difficulty-btn medium" onclick="startGame('ai', 'medium')">
+                    <span class="level">中级</span>
+                    <span class="desc">具有一定棋力</span>
+                </button>
+                <button class="difficulty-btn hard" onclick="startGame('ai', 'hard')">
+                    <span class="level">高级</span>
+                    <span class="desc">挑战高水平</span>
+                </button>
+            </div>
+            <button class="back-btn" onclick="backToMenu()">返回主菜单</button>
+        </div>
+        
+        <!-- 联网对战菜单 -->
+        <div id="online-menu" class="menu-container">
+            <div class="menu-header">
+                <h2>联网对战</h2>
+            </div>
+            <div class="online-options">
+                <button class="menu-btn" onclick="createRoom()">
+                    <span class="icon">🏠</span>
+                    <span>创建房间</span>
+                </button>
+                <div class="join-room">
+                    <input type="text" id="room-id-input" placeholder="输入房间号" maxlength="8">
+                    <button class="menu-btn small" onclick="joinRoom()">加入</button>
+                </div>
+                <div class="room-id-display" id="room-id-display" style="display:none;">
+                    <p>房间号: <span id="current-room-id"></span></p>
+                    <button class="menu-btn small" onclick="copyRoomId()">复制房间号</button>
+                    <p class="waiting-text">等待对手加入...</p>
+                </div>
+            </div>
+            <button class="back-btn" onclick="backToMenu()">返回主菜单</button>
+        </div>
+        
+        <!-- 游戏界面 -->
+        <div id="game-container" class="game-container">
+            <!-- 顶部信息栏 -->
+            <div class="game-header">
+                <button class="menu-toggle" onclick="showGameMenu()">☰</button>
+                <div class="game-info">
+                    <span id="game-mode-display">本地对战</span>
+                    <span id="current-turn-display">红方回合</span>
+                </div>
+                <button class="sound-toggle" onclick="toggleSound()" id="sound-btn">🔊</button>
+            </div>
+            
+            <!-- 黑方玩家信息 -->
+            <div class="player-info black-player">
+                <div class="player-avatar">将</div>
+                <div class="player-details">
+                    <span class="player-name" id="black-player-name">黑方</span>
+                    <div class="player-timer" id="black-timer">--:--</div>
+                </div>
+                <div class="captured-pieces" id="black-captured"></div>
+            </div>
+            
+            <!-- 棋盘区域 -->
+            <div class="board-wrapper">
+                <div class="board-container" id="board-container">
+                    <canvas id="chess-board"></canvas>
+                </div>
+                
+                <!-- 坐标显示 -->
+                <div class="coordinates" id="coordinates">
+                    <div class="col-coords" id="col-coords"></div>
+                    <div class="row-coords" id="row-coords"></div>
+                </div>
+            </div>
+            
+            <!-- 红方玩家信息 -->
+            <div class="player-info red-player">
+                <div class="player-avatar">帅</div>
+                <div class="player-details">
+                    <span class="player-name" id="red-player-name">红方</span>
+                    <div class="player-timer" id="red-timer">--:--</div>
+                </div>
+                <div class="captured-pieces" id="red-captured"></div>
+            </div>
+            
+            <!-- 游戏控制栏 -->
+            <div class="game-controls">
+                <button class="control-btn" onclick="undoMove()" title="悔棋">↩️ 悔棋</button>
+                <button class="control-btn" onclick="requestDraw()" title="求和">🤝 求和</button>
+                <button class="control-btn" onclick="surrender()" title="认输">🏳️ 认输</button>
+                <button class="control-btn" onclick="togglePause()" title="暂停" id="pause-btn">⏸️ 暂停</button>
+                <button class="control-btn" onclick="showMoveHistory()" title="棋谱">📜 棋谱</button>
+            </div>
+            
+            <!-- 消息提示 -->
+            <div class="message-container" id="message-container"></div>
+        </div>
+        
+        <!-- 设置面板 -->
+        <div id="settings-panel" class="settings-panel">
+            <div class="settings-header">
+                <h2>设置</h2>
+                <button class="close-btn" onclick="closeSettings()">✕</button>
+            </div>
+            
+            <div class="settings-content">
+                <div class="setting-group">
+                    <h3>棋盘皮肤</h3>
+                    <div class="skin-options" id="skin-options">
+                        <button class="skin-option selected" data-skin="classic">经典</button>
+                        <button class="skin-option" data-skin="jade">青玉</button>
+                        <button class="skin-option" data-skin="wood">木质</button>
+                        <button class="skin-option" data-skin="paper">宣纸</button>
+                    </div>
+                </div>
+                
+                <div class="setting-group">
+                    <h3>棋子皮肤</h3>
+                    <div class="piece-skin-options" id="piece-skin-options">
+                        <button class="piece-skin selected" data-piece="standard">标准</button>
+                        <button class="piece-skin" data-piece="artistic">艺术</button>
+                        <button class="piece-skin" data-piece="simple">简约</button>
+                    </div>
+                </div>
+                
+                <div class="setting-group">
+                    <h3>棋盘缩放</h3>
+                    <div class="slider-container">
+                        <input type="range" id="board-scale" min="50" max="150" value="100">
+                        <span id="scale-value">100%</span>
+                    </div>
+                </div>
+                
+                <div class="setting-group">
+                    <h3>显示设置</h3>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="show-coords" checked>
+                        <span class="toggle-switch"></span>
+                        显示坐标
+                    </label>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="show-valid-moves" checked>
+                        <span class="toggle-switch"></span>
+                        高亮合法走法
+                    </label>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="show-last-move" checked>
+                        <span class="toggle-switch"></span>
+                        显示上一步
+                    </label>
+                </div>
+                
+                <div class="setting-group">
+                    <h3>音效设置</h3>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="sound-enabled" checked>
+                        <span class="toggle-switch"></span>
+                        开启音效
+                    </label>
+                    <div class="slider-container">
+                        <span>音量</span>
+                        <input type="range" id="sound-volume" min="0" max="100" value="70">
+                    </div>
+                </div>
+                
+                <div class="setting-group">
+                    <h3>计时设置</h3>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="timer-enabled">
+                        <span class="toggle-switch"></span>
+                        开启计时
+                    </label>
+                    <div class="timer-options" id="timer-options">
+                        <select id="total-time">
+                            <option value="600">10分钟</option>
+                            <option value="900">15分钟</option>
+                            <option value="1800">30分钟</option>
+                            <option value="3600">60分钟</option>
+                        </select>
+                        <select id="move-time">
+                            <option value="0">无步时</option>
+                            <option value="30">30秒</option>
+                            <option value="60">60秒</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="setting-group">
+                    <h3>操作习惯</h3>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="confirm-moves">
+                        <span class="toggle-switch"></span>
+                        落子确认
+                    </label>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="auto-flip">
+                        <span class="toggle-switch"></span>
+                        自动翻转棋盘
+                    </label>
+                </div>
+            </div>
+            
+            <div class="settings-footer">
+                <button class="menu-btn" onclick="resetSettings()">恢复默认</button>
+                <button class="menu-btn primary" onclick="saveSettings()">保存设置</button>
+            </div>
+        </div>
+        
+        <!-- 规则说明 -->
+        <div id="rules-panel" class="rules-panel">
+            <div class="rules-header">
+                <h2>中国象棋规则</h2>
+                <button class="close-btn" onclick="closeRules()">✕</button>
+            </div>
+            <div class="rules-content">
+                <div class="rule-section">
+                    <h3>棋盘与棋子</h3>
+                    <p>棋盘由九条平行的竖线和十条平行的横线相交组成，共有九十个交叉点。棋子摆在交叉点上。棋盘中间没有画通的地方，叫做"楚河汉界"。</p>
+                    <p>棋子分红、黑两组，每组各有十六个棋子：</p>
+                    <ul>
+                        <li><strong>红方：</strong>帅一个，仕、相、车、马、炮各两个，兵五个</li>
+                        <li><strong>黑方：</strong>将一个，士、象、车、马、炮各两个，卒五个</li>
+                    </ul>
+                </div>
+                
+                <div class="rule-section">
+                    <h3>走棋规则</h3>
+                    <ul>
+                        <li><strong>帅/将：</strong>只能在九宫内活动，每次走一格，可横可竖。将帅不能直接对面。</li>
+                        <li><strong>仕/士：</strong>只能在九宫内活动，每次斜走一格。</li>
+                        <li><strong>相/象：</strong>每次斜走两格，不能过河。如果中间有棋子则不能走（堵象眼）。</li>
+                        <li><strong>马：</strong>走"日"字形。如果紧靠马的位置有棋子，则不能向该方向跳（别马腿）。</li>
+                        <li><strong>车：</strong>横竖直走，不限格数，不能越过棋子。</li>
+                        <li><strong>炮：</strong>走动与车相同，但吃子时必须中间隔一个棋子。</li>
+                        <li><strong>兵/卒：</strong>每次只能向前走一格。过河后可横走，但不能后退。</li>
+                    </ul>
+                </div>
+                
+                <div class="rule-section">
+                    <h3>胜负判定</h3>
+                    <ul>
+                        <li><strong>将死：</strong>一方将帅被对方攻击，且无法逃避。</li>
+                        <li><strong>困毙：</strong>一方无棋可走。</li>
+                        <li><strong>认输：</strong>一方主动认输。</li>
+                        <li><strong>和棋：</strong>双方无法分出胜负，或循环走棋不变，或双方同意和棋。</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 棋谱面板 -->
+        <div id="move-history-panel" class="history-panel">
+            <div class="history-header">
+                <h2>棋谱记录</h2>
+                <button class="close-btn" onclick="closeHistory()">✕</button>
+            </div>
+            <div class="history-controls">
+                <button class="control-btn" onclick="replayStart()">⏮️ 开始</button>
+                <button class="control-btn" onclick="replayPrev()">◀️ 上一步</button>
+                <button class="control-btn" onclick="replayPlay()" id="replay-play-btn">▶️ 播放</button>
+                <button class="control-btn" onclick="replayNext()">下一步 ▶️</button>
+                <button class="control-btn" onclick="replayEnd()">⏭️ 结束</button>
+            </div>
+            <div class="history-list" id="history-list"></div>
+            <div class="history-footer">
+                <button class="menu-btn" onclick="exportPGN()">导出棋谱</button>
+                <button class="menu-btn" onclick="importPGN()">导入棋谱</button>
+                <button class="menu-btn primary" onclick="saveGame()">保存对局</button>
+            </div>
+        </div>
+        
+        <!-- 游戏菜单 -->
+        <div id="game-menu" class="game-menu">
+            <div class="game-menu-content">
+                <button class="menu-btn" onclick="newGame()">新游戏</button>
+                <button class="menu-btn" onclick="restartGame()">重新开始</button>
+                <button class="menu-btn" onclick="showSettingsInGame()">设置</button>
+                <button class="menu-btn" onclick="shareGame()">分享游戏</button>
+                <button class="menu-btn" onclick="exitToMenu()">返回主菜单</button>
+            </div>
+        </div>
+        
+        <!-- 自定义摆棋面板 -->
+        <div id="custom-board-panel" class="custom-panel">
+            <div class="custom-header">
+                <h2>自定义摆棋</h2>
+                <button class="close-btn" onclick="closeCustomBoard()">✕</button>
+            </div>
+            <div class="custom-content">
+                <div class="piece-selector">
+                    <h3>红方棋子</h3>
+                    <div class="piece-grid red">
+                        <button class="piece-btn" data-piece="general" data-color="red">帅</button>
+                        <button class="piece-btn" data-piece="advisor" data-color="red">仕</button>
+                        <button class="piece-btn" data-piece="elephant" data-color="red">相</button>
+                        <button class="piece-btn" data-piece="horse" data-color="red">马</button>
+                        <button class="piece-btn" data-piece="rook" data-color="red">车</button>
+                        <button class="piece-btn" data-piece="cannon" data-color="red">炮</button>
+                        <button class="piece-btn" data-piece="pawn" data-color="red">兵</button>
+                    </div>
+                    <h3>黑方棋子</h3>
+                    <div class="piece-grid black">
+                        <button class="piece-btn" data-piece="general" data-color="black">将</button>
+                        <button class="piece-btn" data-piece="advisor" data-color="black">士</button>
+                        <button class="piece-btn" data-piece="elephant" data-color="black">象</button>
+                        <button class="piece-btn" data-piece="horse" data-color="black">马</button>
+                        <button class="piece-btn" data-piece="rook" data-color="black">车</button>
+                        <button class="piece-btn" data-piece="cannon" data-color="black">炮</button>
+                        <button class="piece-btn" data-piece="pawn" data-color="black">卒</button>
+                    </div>
+                    <button class="menu-btn" id="eraser-btn">橡皮擦</button>
+                </div>
+                <div class="mini-board">
+                    <canvas id="custom-board-canvas"></canvas>
+                </div>
+            </div>
+            <div class="custom-footer">
+                <button class="menu-btn" onclick="clearCustomBoard()">清空棋盘</button>
+                <button class="menu-btn" onclick="loadDefaultPosition()">默认布局</button>
+                <button class="menu-btn primary" onclick="startCustomGame()">开始对局</button>
+            </div>
+        </div>
+        
+        <!-- 残局选择面板 -->
+        <div id="puzzles-panel" class="puzzles-panel">
+            <div class="puzzles-header">
+                <h2>经典残局</h2>
+                <button class="close-btn" onclick="closePuzzles()">✕</button>
+            </div>
+            <div class="puzzles-list" id="puzzles-list">
+                <!-- 动态生成残局列表 -->
+            </div>
+        </div>
+        
+        <!-- 棋库面板 -->
+        <div id="library-panel" class="library-panel">
+            <div class="library-header">
+                <h2>古谱棋库</h2>
+                <button class="close-btn" onclick="closeLibrary()">✕</button>
+            </div>
+            <div class="library-tabs">
+                <button class="tab-btn active" data-tab="famous">名局赏析</button>
+                <button class="tab-btn" data-tab="ancient">古谱精选</button>
+                <button class="tab-btn" data-tab="tournament">赛事对局</button>
+            </div>
+            <div class="library-content" id="library-content"></div>
+        </div>
+        
+        <!-- 历史对局面板 -->
+        <div id="history-panel" class="history-panel">
+            <div class="history-panel-header">
+                <h2>历史对局</h2>
+                <button class="close-btn" onclick="closeHistoryPanel()">✕</button>
+            </div>
+            <div class="history-panel-list" id="history-saved-list"></div>
+        </div>
+        
+        <!-- 遮罩层 -->
+        <div id="overlay" class="overlay" onclick="closeAllPanels()"></div>
+        
+        <!-- 对话框 -->
+        <div id="dialog" class="dialog">
+            <div class="dialog-content">
+                <h3 id="dialog-title">提示</h3>
+                <p id="dialog-message"></p>
+                <div class="dialog-buttons" id="dialog-buttons"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script src="{{ url_for('static', filename='js/config.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/sound.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/storage.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/puzzles.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/library.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/board.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/network.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

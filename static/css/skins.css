@@ -1,0 +1,102 @@
+/* 经典皮肤 */
+.skin-classic {
+    --board-color: #f0d9b5;
+    --board-line-color: #8b4513;
+    --board-border-color: #5c3317;
+    --red-piece-color: #c41e3a;
+    --red-piece-border: #8b0000;
+    --black-piece-color: #1a1a2e;
+    --black-piece-border: #000000;
+    --highlight-color: rgba(0, 200, 0, 0.5);
+    --last-move-color: rgba(255, 255, 0, 0.6);
+    --check-color: rgba(255, 0, 0, 0.4);
+    --palace-color: rgba(139, 69, 19, 0.1);
+}
+
+/* 青玉皮肤 */
+.skin-jade {
+    --board-color: #e8f5e9;
+    --board-line-color: #2e7d32;
+    --board-border-color: #1b5e20;
+    --red-piece-color: #d32f2f;
+    --red-piece-border: #b71c1c;
+    --black-piece-color: #1565c0;
+    --black-piece-border: #0d47a1;
+    --highlight-color: rgba(76, 175, 80, 0.5);
+    --last-move-color: rgba(255, 235, 59, 0.6);
+    --check-color: rgba(244, 67, 54, 0.4);
+    --palace-color: rgba(46, 125, 50, 0.08);
+}
+
+/* 木质皮肤 */
+.skin-wood {
+    --board-color: #d7ccc8;
+    --board-line-color: #5d4037;
+    --board-border-color: #3e2723;
+    --red-piece-color: #b71c1c;
+    --red-piece-border: #7f0000;
+    --black-piece-color: #212121;
+    --black-piece-border: #000000;
+    --highlight-color: rgba(139, 195, 74, 0.5);
+    --last-move-color: rgba(255, 193, 7, 0.6);
+    --check-color: rgba(244, 67, 54, 0.4);
+    --palace-color: rgba(93, 64, 55, 0.1);
+}
+
+/* 宣纸皮肤 */
+.skin-paper {
+    --board-color: #fff8e1;
+    --board-line-color: #795548;
+    --board-border-color: #4e342e;
+    --red-piece-color: #c62828;
+    --red-piece-border: #8e0000;
+    --black-piece-color: #263238;
+    --black-piece-border: #000a12;
+    --highlight-color: rgba(102, 187, 106, 0.5);
+    --last-move-color: rgba(255, 202, 40, 0.6);
+    --check-color: rgba(239, 83, 80, 0.4);
+    --palace-color: rgba(121, 85, 72, 0.05);
+}
+
+/* 棋盘渐变背景 */
+.skin-classic .game-container {
+    background: radial-gradient(ellipse at center, #f5e6d3 0%, var(--board-color) 100%);
+}
+
+.skin-jade .game-container {
+    background: radial-gradient(ellipse at center, #c8e6c9 0%, var(--board-color) 100%);
+}
+
+.skin-wood .game-container {
+    background: radial-gradient(ellipse at center, #efebe9 0%, var(--board-color) 100%);
+}
+
+.skin-paper .game-container {
+    background: radial-gradient(ellipse at center, #fffde7 0%, var(--board-color) 100%);
+}
+
+/* 棋子样式（Canvas渲染时使用） */
+.piece-style-standard {
+    /* 标准圆形棋子 */
+    --piece-border-width: 3;
+    --piece-inner-border: true;
+    --piece-shadow: true;
+    --piece-gradient: true;
+}
+
+.piece-style-artistic {
+    /* 艺术风格棋子 */
+    --piece-border-width: 2;
+    --piece-inner-border: false;
+    --piece-shadow: false;
+    --piece-gradient: true;
+    --piece-font: cursive;
+}
+
+.piece-style-simple {
+    /* 简约风格棋子 */
+    --piece-border-width: 1;
+    --piece-inner-border: false;
+    --piece-shadow: false;
+    --piece-gradient: false;
+}
