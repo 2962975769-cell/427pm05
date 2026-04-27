@@ -29,16 +29,40 @@ class ChessAI:
             [0, 0, 0, 0, 0, 0, 0, 0, 0]
         ],
         'horse': [
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0]
+            [90, 90, 90, 90, 90, 90, 90, 90, 90],
+            [90, 95, 95, 95, 95, 95, 95, 95, 90],
+            [90, 95, 100, 100, 100, 100, 100, 95, 90],
+            [90, 95, 100, 105, 105, 105, 100, 95, 90],
+            [90, 95, 100, 105, 110, 105, 100, 95, 90],
+            [90, 95, 100, 105, 110, 105, 100, 95, 90],
+            [90, 95, 100, 105, 105, 105, 100, 95, 90],
+            [90, 95, 100, 100, 100, 100, 100, 95, 90],
+            [90, 95, 95, 95, 95, 95, 95, 95, 90],
+            [90, 90, 90, 90, 90, 90, 90, 90, 90]
+        ],
+        'rook': [
+            [206, 206, 206, 206, 206, 206, 206, 206, 206],
+            [206, 212, 212, 212, 212, 212, 212, 212, 206],
+            [206, 212, 218, 218, 218, 218, 218, 212, 206],
+            [206, 212, 218, 224, 224, 224, 218, 212, 206],
+            [206, 212, 218, 224, 230, 224, 218, 212, 206],
+            [206, 212, 218, 224, 230, 224, 218, 212, 206],
+            [206, 212, 218, 224, 224, 224, 218, 212, 206],
+            [206, 212, 218, 218, 218, 218, 218, 212, 206],
+            [206, 212, 212, 212, 212, 212, 212, 212, 206],
+            [206, 206, 206, 206, 206, 206, 206, 206, 206]
+        ],
+        'cannon': [
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100]
         ]
     }
     
@@ -66,15 +90,7 @@ class ChessAI:
         
         for piece in board.get_all_pieces():
             piece_value = self.PIECE_VALUES.get(piece.name, 0)
-            
-            if piece.name == 'pawn':
-                x, y = piece.position
-                if piece.color == 'red':
-                    position_bonus = self.POSITION_BONUS['pawn'][y][x]
-                else:
-                    position_bonus = self.POSITION_BONUS['pawn'][9 - y][x]
-            else:
-                position_bonus = 0
+            position_bonus = self._get_position_bonus(piece)
             
             if piece.color == color:
                 score += piece_value + position_bonus
@@ -82,19 +98,28 @@ class ChessAI:
                 score -= piece_value + position_bonus
         
         opponent_color = 'black' if color == 'red' else 'red'
-        if self.rules.is_in_check(board, opponent_color):
-            score += 50
-        
-        if self.rules.is_checkmate(board, opponent_color):
-            score += 1000
         
         if self.rules.is_in_check(board, color):
-            score -= 50
+            score -= 200
         
-        if self.rules.is_checkmate(board, color):
-            score -= 1000
+        if self.rules.is_in_check(board, opponent_color):
+            score += 100
         
         return score
+    
+    def _get_position_bonus(self, piece) -> int:
+        x, y = piece.position
+        piece_type = piece.name
+        
+        if piece_type not in self.POSITION_BONUS:
+            return 0
+        
+        position_table = self.POSITION_BONUS[piece_type]
+        
+        if piece.color == 'red':
+            return position_table[y][x] - 100
+        else:
+            return position_table[9 - y][x] - 100
     
     def get_all_moves(self, board: Board, color: str) -> List[Tuple[Tuple[int, int], Tuple[int, int]]]:
         moves = []

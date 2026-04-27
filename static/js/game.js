@@ -743,10 +743,414 @@ const Game = {
     },
     
     getLocalValidMoves(x, y) {
-        return [];
+        return LocalRules.getLegalMoves(this.boardState, [x, y], this.currentPlayer);
     },
     
-    showMoveHistory() {
+    validateLocalMove(from, to) {
+        return LocalRules.validateMove(this.boardState, from, to, this.currentPlayer);
+    },
+    
+    isLocalCheck(boardState, color) {
+        return LocalRules.isInCheck(boardState, color);
+    }
+};
+
+const LocalRules = {
+    PIECE_MOVES: {
+        general: function(x, y, color, board) {
+            const moves = [];
+            const palace = color === 'red' 
+                ? [[3, 0], [4, 0], [5, 0], [3, 1], [4, 1], [5, 1], [3, 2], [4, 2], [5, 2]]
+                : [[3, 7], [4, 7], [5, 7], [3, 8], [4, 8], [5, 8], [3, 9], [4, 9], [5, 9]];
+            
+            const directions = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+            
+            for (const [dx, dy] of directions) {
+                const nx = x + dx;
+                const ny = y + dy;
+                if (this._inPalace(nx, ny, color)) {
+                    const target = this._getPiece(board, nx, ny);
+                    if (!target || target.color !== color) {
+                        moves.push([nx, ny]);
+                    }
+                }
+            }
+            
+            this._checkFacingGenerals(x, y, color, board, moves);
+            
+            return moves;
+        },
+        
+        advisor: function(x, y, color, board) {
+            const moves = [];
+            const directions = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+            
+            for (const [dx, dy] of directions) {
+                const nx = x + dx;
+                const ny = y + dy;
+                if (this._inPalace(nx, ny, color)) {
+                    const target = this._getPiece(board, nx, ny);
+                    if (!target || target.color !== color) {
+                        moves.push([nx, ny]);
+                    }
+                }
+            }
+            
+            return moves;
+        },
+        
+        elephant: function(x, y, color, board) {
+            const moves = [];
+            const directions = [[2, 2], [2, -2], [-2, 2], [-2, -2]];
+            const blocks = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+            
+            for (let i = 0; i < directions.length; i++) {
+                const [dx, dy] = directions[i];
+                const [bx, by] = blocks[i];
+                const nx = x + dx;
+                const ny = y + dy;
+                const blockX = x + bx;
+                const blockY = y + by;
+                
+                if (nx >= 0 && nx <= 8) {
+                    const inBounds = color === 'red' 
+                        ? (ny >= 0 && ny <= 4)
+                        : (ny >= 5 && ny <= 9);
+                    
+                    if (inBounds) {
+                        if (!this._getPiece(board, blockX, blockY)) {
+                            const target = this._getPiece(board, nx, ny);
+                            if (!target || target.color !== color) {
+                                moves.push([nx, ny]);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            return moves;
+        },
+        
+        horse: function(x, y, color, board) {
+            const moves = [];
+            const directions = [
+                [1, 2, 0, 1], [1, -2, 0, -1],
+                [-1, 2, 0, 1], [-1, -2, 0, -1],
+                [2, 1, 1, 0], [2, -1, 1, 0],
+                [-2, 1, -1, 0], [-2, -1, -1, 0]
+            ];
+            
+            for (const [dx, dy, bx, by] of directions) {
+                const nx = x + dx;
+                const ny = y + dy;
+                const blockX = x + bx;
+                const blockY = y + by;
+                
+                if (nx >= 0 && nx <= 8 && ny >= 0 && ny <= 9) {
+                    if (!this._getPiece(board, blockX, blockY)) {
+                        const target = this._getPiece(board, nx, ny);
+                        if (!target || target.color !== color) {
+                            moves.push([nx, ny]);
+                        }
+                    }
+                }
+            }
+            
+            return moves;
+        },
+        
+        rook: function(x, y, color, board) {
+            const moves = [];
+            const directions = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+            
+            for (const [dx, dy] of directions) {
+                let nx = x + dx;
+                let ny = y + dy;
+                
+                while (nx >= 0 && nx <= 8 && ny >= 0 && ny <= 9) {
+                    const target = this._getPiece(board, nx, ny);
+                    if (!target) {
+                        moves.push([nx, ny]);
+                    } else {
+                        if (target.color !== color) {
+                            moves.push([nx, ny]);
+                        }
+                        break;
+                    }
+                    nx += dx;
+                    ny += dy;
+                }
+            }
+            
+            return moves;
+        },
+        
+        cannon: function(x, y, color, board) {
+            const moves = [];
+            const directions = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+            
+            for (const [dx, dy] of directions) {
+                let nx = x + dx;
+                let ny = y + dy;
+                let hasJumped = false;
+                
+                while (nx >= 0 && nx <= 8 && ny >= 0 && ny <= 9) {
+                    const target = this._getPiece(board, nx, ny);
+                    
+                    if (!target) {
+                        if (!hasJumped) {
+                            moves.push([nx, ny]);
+                        }
+                    } else {
+                        if (!hasJumped) {
+                            hasJumped = true;
+                        } else {
+                            if (target.color !== color) {
+                                moves.push([nx, ny]);
+                            }
+                            break;
+                        }
+                    }
+                    nx += dx;
+                    ny += dy;
+                }
+            }
+            
+            return moves;
+        },
+        
+        pawn: function(x, y, color, board) {
+            const moves = [];
+            const forward = color === 'red' ? [0, 1] : [0, -1];
+            const crossedRiver = color === 'red' ? (y >= 5) : (y <= 4);
+            
+            const fx = x + forward[0];
+            const fy = y + forward[1];
+            
+            if (fx >= 0 && fx <= 8 && fy >= 0 && fy <= 9) {
+                const target = this._getPiece(board, fx, fy);
+                if (!target || target.color !== color) {
+                    moves.push([fx, fy]);
+                }
+            }
+            
+            if (crossedRiver) {
+                for (const dx of [-1, 1]) {
+                    const sx = x + dx;
+                    if (sx >= 0 && sx <= 8) {
+                        const target = this._getPiece(board, sx, y);
+                        if (!target || target.color !== color) {
+                            moves.push([sx, y]);
+                        }
+                    }
+                }
+            }
+            
+            return moves;
+        }
+    },
+    
+    _getPiece(board, x, y) {
+        return board[`${x}_${y}`];
+    },
+    
+    _inPalace(x, y, color) {
+        if (x < 3 || x > 5) return false;
+        if (color === 'red') {
+            return y >= 0 && y <= 2;
+        } else {
+            return y >= 7 && y <= 9;
+        }
+    },
+    
+    _checkFacingGenerals(x, y, color, board, moves) {
+        const opponentColor = color === 'red' ? 'black' : 'red';
+        let opponentGeneral = null;
+        
+        for (const [key, piece] of Object.entries(board)) {
+            if (piece.type === 'general' && piece.color === opponentColor) {
+                const { x: ox, y: oy } = this._keyToPos(key);
+                opponentGeneral = { x: ox, y: oy };
+                break;
+            }
+        }
+        
+        if (opponentGeneral && x === opponentGeneral.x) {
+            const minY = Math.min(y, opponentGeneral.y);
+            const maxY = Math.max(y, opponentGeneral.y);
+            let hasPieceBetween = false;
+            
+            for (let checkY = minY + 1; checkY < maxY; checkY++) {
+                if (this._getPiece(board, x, checkY)) {
+                    hasPieceBetween = true;
+                    break;
+                }
+            }
+            
+            if (!hasPieceBetween) {
+                moves.push([opponentGeneral.x, opponentGeneral.y]);
+            }
+        }
+    },
+    
+    _keyToPos(key) {
+        const [x, y] = key.split('_').map(Number);
+        return { x, y };
+    },
+    
+    getValidMoves(board, position) {
+        const [x, y] = position;
+        const piece = this._getPiece(board, x, y);
+        
+        if (!piece) return [];
+        
+        const moveFunc = this.PIECE_MOVES[piece.type];
+        if (!moveFunc) return [];
+        
+        return moveFunc.call(this, x, y, piece.color, board);
+    },
+    
+    isInCheck(board, color) {
+        let generalPos = null;
+        
+        for (const [key, piece] of Object.entries(board)) {
+            if (piece.type === 'general' && piece.color === color) {
+                const { x, y } = this._keyToPos(key);
+                generalPos = [x, y];
+                break;
+            }
+        }
+        
+        if (!generalPos) return false;
+        
+        const opponentColor = color === 'red' ? 'black' : 'red';
+        
+        for (const [key, piece] of Object.entries(board)) {
+            if (piece.color === opponentColor) {
+                const { x, y } = this._keyToPos(key);
+                const validMoves = this.getValidMoves(board, [x, y]);
+                
+                for (const [mx, my] of validMoves) {
+                    if (mx === generalPos[0] && my === generalPos[1]) {
+                        return true;
+                    }
+                }
+            }
+        }
+        
+        return false;
+    },
+    
+    _simulateMove(board, from, to) {
+        const [fx, fy] = from;
+        const [tx, ty] = to;
+        const fromKey = `${fx}_${fy}`;
+        const toKey = `${tx}_${ty}`;
+        
+        const newBoard = { ...board };
+        
+        if (newBoard[fromKey]) {
+            newBoard[toKey] = { ...newBoard[fromKey] };
+            delete newBoard[fromKey];
+        }
+        
+        return newBoard;
+    },
+    
+    getLegalMoves(board, position, currentPlayer) {
+        const piece = this._getPiece(board, position[0], position[1]);
+        
+        if (!piece || piece.color !== currentPlayer) {
+            return [];
+        }
+        
+        const validMoves = this.getValidMoves(board, position);
+        const legalMoves = [];
+        
+        for (const move of validMoves) {
+            const simulatedBoard = this._simulateMove(board, position, move);
+            if (!this.isInCheck(simulatedBoard, currentPlayer)) {
+                legalMoves.push(move);
+            }
+        }
+        
+        return legalMoves;
+    },
+    
+    validateMove(board, from, to, currentPlayer) {
+        const piece = this._getPiece(board, from[0], from[1]);
+        
+        if (!piece) {
+            return { success: false, error: '该位置没有棋子' };
+        }
+        
+        if (piece.color !== currentPlayer) {
+            return { success: false, error: '不能移动对方的棋子' };
+        }
+        
+        const legalMoves = this.getLegalMoves(board, from, currentPlayer);
+        const isValid = legalMoves.some(m => m[0] === to[0] && m[1] === to[1]);
+        
+        if (!isValid) {
+            return { success: false, error: '非法走法' };
+        }
+        
+        return { success: true };
+    },
+    
+    hasLegalMoves(board, color) {
+        for (const [key, piece] of Object.entries(board)) {
+            if (piece.color === color) {
+                const { x, y } = this._keyToPos(key);
+                const legalMoves = this.getLegalMoves(board, [x, y], color);
+                if (legalMoves.length > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    },
+    
+    isCheckmate(board, color) {
+        if (!this.isInCheck(board, color)) {
+            return false;
+        }
+        return !this.hasLegalMoves(board, color);
+    },
+    
+    isStalemate(board, color) {
+        if (this.isInCheck(board, color)) {
+            return false;
+        }
+        return !this.hasLegalMoves(board, color);
+    },
+    
+    getGameStatus(board, currentPlayer) {
+        const status = {
+            in_check: this.isInCheck(board, currentPlayer),
+            checkmate: false,
+            stalemate: false,
+            game_over: false,
+            winner: null,
+            message: ''
+        };
+        
+        if (this.isCheckmate(board, currentPlayer)) {
+            status.checkmate = true;
+            status.game_over = true;
+            status.winner = currentPlayer === 'black' ? 'red' : 'black';
+            status.message = `${status.winner === 'red' ? '红方' : '黑方'}将死获胜！`;
+        } else if (this.isStalemate(board, currentPlayer)) {
+            status.stalemate = true;
+            status.game_over = true;
+            status.message = '困毙作和！';
+        }
+        
+        return status;
+    }
+};
+
+Game.showMoveHistory = function() {
         const panel = document.getElementById('move-history-panel');
         const list = document.getElementById('history-list');
         
@@ -767,9 +1171,9 @@ const Game = {
         });
         
         panel.classList.add('active');
-    },
-    
-    async jumpToMove(step) {
+};
+
+Game.jumpToMove = async function(step) {
         if (step < 0 || step >= this.history.length) return;
         
         this.isReplaying = true;
@@ -798,25 +1202,25 @@ const Game = {
         document.querySelectorAll('.move-item').forEach((el, i) => {
             el.classList.toggle('current', i === step);
         });
-    },
-    
-    replayStart() {
+};
+
+Game.replayStart = function() {
         this.jumpToMove(-1);
-    },
-    
-    replayPrev() {
+};
+
+Game.replayPrev = function() {
         this.jumpToMove(this.replayStep - 1);
-    },
-    
-    replayNext() {
+};
+
+Game.replayNext = function() {
         this.jumpToMove(this.replayStep + 1);
-    },
-    
-    replayEnd() {
+};
+
+Game.replayEnd = function() {
         this.jumpToMove(this.history.length - 1);
-    },
-    
-    toggleReplayPlay() {
+};
+
+Game.toggleReplayPlay = function() {
         const btn = document.getElementById('replay-play-btn');
         
         if (this.replayInterval) {
@@ -833,16 +1237,16 @@ const Game = {
             }, 1000);
             if (btn) btn.textContent = '⏸️ 暂停';
         }
-    },
-    
-    async exportPGN() {
+};
+
+Game.exportPGN = async function() {
         const pgn = await this.generatePGN();
         const fileName = `chess_game_${new Date().toISOString().slice(0, 10)}.pgn`;
         Utils.downloadFile(pgn, fileName, 'text/plain');
         Utils.showMessage('棋谱已导出', 'success');
-    },
-    
-    async generatePGN() {
+};
+
+Game.generatePGN = async function() {
         let pgn = `[Event "中国象棋对局"]\n`;
         pgn += `[Site "中国象棋网页版"]\n`;
         pgn += `[Date "${new Date().toISOString().slice(0, 10)}"]\n`;
@@ -871,16 +1275,16 @@ const Game = {
         }
         
         return pgn;
-    },
-    
-    getResultString() {
+};
+
+Game.getResultString = function() {
         if (this.gameStatus === 'playing') return '*';
         if (this.winner === 'red') return '1-0';
         if (this.winner === 'black') return '0-1';
         return '1/2-1/2';
-    },
-    
-    saveGame() {
+};
+
+Game.saveGame = function() {
         const gameData = {
             mode: this.mode,
             difficulty: this.difficulty,
@@ -897,7 +1301,6 @@ const Game = {
         } else {
             Utils.showMessage('保存失败', 'error');
         }
-    },
-    
-    animateMove: BoardRenderer.animateMove.bind(BoardRenderer)
 };
+
+Game.animateMove = BoardRenderer.animateMove.bind(BoardRenderer);

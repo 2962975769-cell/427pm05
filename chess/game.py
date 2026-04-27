@@ -148,13 +148,6 @@ class ChessGame:
         tx, ty = to_pos
         
         col = self.COL_NAMES[fx]
-        if piece.color == 'red':
-            row = str(9 - fy + 1)
-            to_row = str(9 - ty + 1)
-        else:
-            row = str(fy + 1)
-            to_row = str(ty + 1)
-        
         chinese_name = self.PIECE_SYMBOLS[(piece.color, piece.name)]
         
         if fx == tx:
